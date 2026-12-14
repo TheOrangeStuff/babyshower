@@ -1,0 +1,33 @@
+/* Bottle Service: blush watercolor, champagne gold, burgundy script.
+   Scoped with html[...] so it outranks the neutral :root defaults in globals.css. */
+html[data-theme="bottle-service"] {
+  --color-bg: #fffafa;
+  --color-surface: #ffffff;
+  --color-surface-soft: #fdf1f1;
+  --color-text: #3b2a2e;
+  --color-text-muted: #6e5a5e;
+  --color-primary: #7a1f35;          /* burgundy, 10.6:1 on white */
+  --color-primary-hover: #64182b;
+  --color-primary-contrast: #ffffff;
+  --color-accent: #c8a96b;           /* champagne gold, decorative only */
+  --color-accent-strong: #7d6232;    /* gold dark enough for text, 5.6:1 */
+  --color-accent-soft: #f3e7cf;
+  --color-blush: #f4d3d6;
+  --color-border: #ecd9da;
+  --color-focus: #7a1f35;
+  --color-success: #2f6b4a;
+  --color-error: #a2232f;
+
+  --font-display: var(--font-script), "Snell Roundhand", cursive;
+  --font-heading: var(--font-serif), Georgia, serif;
+  --font-body: var(--font-sans), system-ui, sans-serif;
+
+  --radius-sm: 8px;
+  --radius: 16px;
+  --shadow-card: 0 1px 2px rgba(122, 31, 53, 0.06), 0 8px 24px rgba(122, 31, 53, 0.07);
+  --hero-bg:
+    radial-gradient(120% 70% at 15% 0%, rgba(240, 190, 196, 0.75) 0%, rgba(244, 211, 214, 0.45) 35%, rgba(255, 250, 250, 0) 70%),
+    radial-gradient(90% 60% at 95% 10%, rgba(238, 186, 192, 0.55) 0%, rgba(255, 250, 250, 0) 65%),
+    radial-gradient(70% 40% at 50% 100%, rgba(243, 231, 207, 0.6) 0%, rgba(255, 250, 250, 0) 70%),
+    #fffafa;
+}
