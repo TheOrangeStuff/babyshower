@@ -1,0 +1,233 @@
+// Bottle Service / family portal data model.
+// Concerns are kept in separate models: theme + event info (EventSettings),
+// family info (FamilyProfile), homepage content (HomepageModeConfig),
+// site state (SiteSettings), and one model group per feature module.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum LifecycleMode {
+  BEFORE_SHOWER
+  AFTER_SHOWER
+  AFTER_ARRIVAL
+}
+
+enum CtaTarget {
+  RSVP
+  MEAL_TRAIN
+  REGISTRY
+  UPDATES
+  FAMILY
+  CUSTOM
+}
+
+enum Attendance {
+  ATTENDING
+  DECLINED
+}
+
+enum SubscriberStatus {
+  PENDING
+  CONFIRMED
+  UNSUBSCRIBED
+}
+
+/// Singleton (id = 1). Site-wide state controlled by administrators.
+model SiteSettings {
+  id              Int           @id @default(1)
+  activeMode      LifecycleMode @default(BEFORE_SHOWER)
+  themeId         String        @default("bottle-service")
+  mealTrainActive Boolean       @default(false)
+  updatedAt       DateTime      @updatedAt
+}
+
+/// Singleton (id = 1). Event logistics. Nullable fields are "not yet confirmed".
+model EventSettings {
+  id              Int       @id @default(1)
+  eventDate       DateTime? @db.Date
+  timeText        String?
+  locationName    String?
+  locationAddress String?
+  directionsUrl   String?
+  rsvpDeadline    DateTime? @db.Date
+  timezone        String    @default("America/Chicago")
+  /// Set by an administrator once every required detail is confirmed.
+  confirmed       Boolean   @default(false)
+  updatedAt       DateTime  @updatedAt
+}
+
+/// Singleton (id = 1). Who the celebration is for.
+model FamilyProfile {
+  id           Int      @id @default(1)
+  parentsNames String   @default("Christine & Kenneth Mitchell")
+  babyName     String?
+  updatedAt    DateTime @updatedAt
+}
+
+/// One row per lifecycle mode. The homepage layout is shared; this is its content.
+model HomepageModeConfig {
+  mode            LifecycleMode @id
+  eyebrow         String        @default("")
+  heading         String
+  showHonorees    Boolean       @default(false)
+  message         String        @default("")
+  featuredImageId String?
+  featuredImage   Media?        @relation(fields: [featuredImageId], references: [id], onDelete: SetNull)
+  ctaLabel        String
+  ctaTarget       CtaTarget
+  ctaUrl          String?
+  showEventDetails Boolean      @default(true)
+  showRsvp        Boolean       @default(true)
+  showRegistry    Boolean       @default(true)
+  showMealTrain   Boolean       @default(true)
+  showUpdates     Boolean       @default(true)
+  showFamilyLink  Boolean       @default(false)
+  updatedAt       DateTime      @updatedAt
+}
+
+model Media {
+  id          String   @id @default(cuid())
+  filename    String
+  mimeType    String
+  bytes       Bytes
+  /// Private media is served only to signed-in family members and admins.
+  private     Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  homepageConfigs HomepageModeConfig[]
+  announcementPhotos AnnouncementPhoto[]
+}
+
+model Rsvp {
+  id              String     @id @default(cuid())
+  name            String
+  email           String
+  attendance      Attendance
+  partySize       Int        @default(0)
+  message         String?
+  manageTokenHash String     @unique
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  @@index([email])
+}
+
+model RegistryLink {
+  id        String   @id @default(cuid())
+  label     String
+  url       String
+  note      String?
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+}
+
+/// Before activation, anyone can register interest in helping. No RSVP required.
+model MealTrainInterest {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  phone     String?
+  note      String?
+  createdAt DateTime @default(now())
+}
+
+/// Singleton (id = 1). Private delivery logistics are only shown to confirmed volunteers.
+model MealTrainSettings {
+  id                   Int      @id @default(1)
+  intro                String   @default("Once our little one arrives, a home-cooked meal is one of the kindest gifts. Pick a date below to bring dinner.")
+  dietaryNotes         String?
+  deliveryInstructions String?
+  updatedAt            DateTime @updatedAt
+}
+
+model MealSlot {
+  id          String           @id @default(cuid())
+  date        DateTime         @unique @db.Date
+  note        String?
+  reservation MealReservation?
+  createdAt   DateTime         @default(now())
+}
+
+model MealReservation {
+  id              String   @id @default(cuid())
+  slotId          String   @unique
+  slot            MealSlot @relation(fields: [slotId], references: [id], onDelete: Cascade)
+  name            String
+  email           String
+  phone           String?
+  mealNote        String?
+  manageTokenHash String   @unique
+  createdAt       DateTime @default(now())
+}
+
+model Subscriber {
+  id               String           @id @default(cuid())
+  email            String           @unique
+  name             String?
+  familyUpdates    Boolean          @default(false)
+  mealTrainUpdates Boolean          @default(false)
+  status           SubscriberStatus @default(PENDING)
+  confirmTokenHash String?          @unique
+  manageTokenHash  String           @unique
+  consentedAt      DateTime         @default(now())
+  confirmedAt      DateTime?
+  source           String           @default("homepage")
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+}
+
+/// People allowed to see private announcements and photos. Managed by admins only.
+model FamilyMember {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  createdAt DateTime @default(now())
+  loginTokens FamilyLoginToken[]
+}
+
+model FamilyLoginToken {
+  tokenHash String       @id
+  memberId  String
+  member    FamilyMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  usedAt    DateTime?
+}
+
+model Announcement {
+  id          String              @id @default(cuid())
+  title       String
+  body        String
+  /// Null = draft. Publishing is always a manual admin action.
+  publishedAt DateTime?
+  photos      AnnouncementPhoto[]
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+}
+
+model AnnouncementPhoto {
+  announcementId String
+  announcement   Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  mediaId        String
+  media          Media        @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+  sortOrder      Int          @default(0)
+
+  @@id([announcementId, mediaId])
+}
+
+/// Development outbox, and an audit trail of what was sent in production.
+model EmailLog {
+  id        String   @id @default(cuid())
+  to        String
+  subject   String
+  html      String
+  text      String
+  provider  String
+  status    String
+  error     String?
+  createdAt DateTime @default(now())
+}
